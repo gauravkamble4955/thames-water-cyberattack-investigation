@@ -1,0 +1,169 @@
+#!/bin/bash
+
+BASE_DIR="$(pwd)"
+IOC_FILE="$BASE_DIR/ioc_ips.txt"
+PCAP_STATS="$BASE_DIR/pcap_ip_stats.txt"
+FW_LOG="$BASE_DIR/firewall_actions.log"
+TOP_TALKERS="$BASE_DIR/top_talkers.txt"
+
+check_dependencies() {
+    if ! command -v tshark >/dev/null 2>&1; then
+        echo "[ERROR] tshark not found. Install it first (e.g. sudo apt install tshark)."
+        exit 1
+    fi
+    if ! command -v iptables >/dev/null 2>&1; then
+        echo "[ERROR] iptables not found or not usable on this system."
+        exit 1
+    fi
+}
+
+# 1) Analyse a PCAP and produce list of active IPs
+analyze_pcap() {
+    read -rp "Enter PCAP file path: " PCAP_FILE
+    if [ ! -f "$PCAP_FILE" ]; then
+        echo "[!] File not found."
+        return
+    fi
+
+    echo "[*] Analysing IP traffic in $PCAP_FILE with tshark ..."
+    tshark -r "$PCAP_FILE" -Y "ip" -T fields -e ip.src -e ip.dst 2>/dev/null \
+        | tr '\t' '\n' \
+        | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' \
+        | sort \
+        | uniq -c \
+        | sort -nr > "$PCAP_STATS"
+
+    echo "[+] IP frequency stats saved to: $PCAP_STATS"
+    head -n 15 "$PCAP_STATS"
+}
+
+# 2) Extract top talkers from last PCAP analysis
+show_top_talkers() {
+    if [ ! -f "$PCAP_STATS" ]; then
+        echo "[!] No PCAP stats found. Run option 1 first."
+        return
+    fi
+    read -rp "How many top IPs to show? [default 10]: " N
+    N=${N:-10}
+    echo "[*] Top $N talkers:" 
+    head -n "$N" "$PCAP_STATS" | tee "$TOP_TALKERS"
+    echo "[+] Saved to: $TOP_TALKERS"
+}
+
+# 3) Manage IOC list (add IPs manually or from file)
+manage_ioc() {
+    echo "---- IOC Management ----"
+    echo "1) View current IOC list"
+    echo "2) Add single IP"
+    echo "3) Add IPs from text file"
+    echo "4) Clear IOC list"
+    read -rp "Choose option: " IOC_CHOICE
+
+    case "$IOC_CHOICE" in
+        1)
+            if [ -f "$IOC_FILE" ]; then
+                echo "Current IOC list ($IOC_FILE):"
+                cat "$IOC_FILE"
+            else
+                echo "[!] IOC file does not exist yet."
+            fi
+            ;;
+        2)
+            read -rp "Enter IP to add: " IP
+            if [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                echo "$IP" >> "$IOC_FILE"
+                sort -u "$IOC_FILE" -o "$IOC_FILE"
+                echo "[+] Added $IP to IOC list."
+            else
+                echo "[!] Invalid IP format."
+            fi
+            ;;
+        3)
+            read -rp "Enter path to file with one IP per line: " FILE
+            if [ -f "$FILE" ]; then
+                cat "$FILE" >> "$IOC_FILE"
+                sort -u "$IOC_FILE" -o "$IOC_FILE"
+                echo "[+] Imported IPs from $FILE."
+            else
+                echo "[!] File not found."
+            fi
+            ;;
+        4)
+            rm -f "$IOC_FILE"
+            echo "[+] IOC list cleared."
+            ;;
+        *)
+            echo "[!] Invalid choice."
+            ;;
+    esac
+}
+
+# 4) Apply firewall rules for IOC IPs
+apply_firewall() {
+    if [ ! -f "$IOC_FILE" ] || [ ! -s "$IOC_FILE" ]; then
+        echo "[!] IOC list is empty. Use option 3 first."
+        return
+    fi
+
+    echo "[*] Applying iptables rules for IOC IPs..."
+    while read -r BADIP; do
+        [ -z "$BADIP" ] && continue
+
+        iptables -C INPUT -s "$BADIP" -j LOG --log-prefix "IR-BLOCK " 2>/dev/null \
+            || iptables -A INPUT -s "$BADIP" -j LOG --log-prefix "IR-BLOCK "
+
+        iptables -C INPUT -s "$BADIP" -j DROP 2>/dev/null \
+            || iptables -A INPUT -s "$BADIP" -j DROP
+
+        iptables -C OUTPUT -d "$BADIP" -j DROP 2>/dev/null \
+            || iptables -A OUTPUT -d "$BADIP" -j DROP
+
+        echo "$(date) - Logging and dropping traffic for $BADIP" >> "$FW_LOG"
+    done < "$IOC_FILE"
+
+    echo "[+] Firewall actions recorded in: $FW_LOG"
+}
+
+# 5) Recent firewall hits
+show_firewall_hits() {
+    echo "[*] Last 20 firewall log entries with tag IR-BLOCK:"
+    grep "IR-BLOCK" /var/log/syslog 2>/dev/null | tail -n 20
+}
+
+# 6) Package evidence
+export_evidence() {
+    TS=$(date +"%Y%m%d_%H%M%S")
+    ARCHIVE="$BASE_DIR/evidence_$TS.tar.gz"
+    tar -czf "$ARCHIVE" "$IOC_FILE" "$PCAP_STATS" "$TOP_TALKERS" "$FW_LOG" 2>/dev/null
+    echo "[+] Evidence archive created: $ARCHIVE"
+}
+
+# ---------------------------------------------------------
+# Main menu loop
+# ---------------------------------------------------------
+check_dependencies
+
+while true; do
+    echo
+    echo "========== Incident Response Menu =========="
+    echo "1) Analyse PCAP and generate IP stats (tshark)"
+    echo "2) Show top talkers from last analysis"
+    echo "3) Manage IOC list (view/add/import/clear)"
+    echo "4) Apply firewall rules for IOC IPs"
+    echo "5) Show recent firewall hits"
+    echo "6) Export evidence archive to current directory"
+    echo "0) Exit"
+    echo "==========================================="
+    read -rp "Select an option: " CHOICE
+
+    case "$CHOICE" in
+        1) analyze_pcap ;;
+        2) show_top_talkers ;;
+        3) manage_ioc ;;
+        4) apply_firewall ;;
+        5) show_firewall_hits ;;
+        6) export_evidence ;;
+        0) echo "Exiting."; break ;;
+        *) echo "[!] Invalid selection." ;;
+    esac
+done
