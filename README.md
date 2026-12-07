@@ -24,6 +24,22 @@
 
 ---
 
+Investigation Challenge
+This repository includes a simulated cyberattack scenario involving the Thames Water Treatment Control System (WTCS).
+
+Your task: Act as a cybersecurity analyst and investigate the supplied network traffic and supporting multimedia evidence.
+
+Your investigation should aim to:
+1. Identify suspicious network activity and unusual communication patterns.
+2. Examine potential reconnaissance, exploitation and command-and-control indicators.
+3. Investigate possible data-transfer activity and suspicious OT-related communications.
+4. Assess whether the multimedia evidence may have been manipulated or used to spread misinformation.
+5. Evaluate the potential impact on the confidentiality, integrity and availability of the system.
+6. Recommend defensive measures and incident-response actions.
+Challenge question: Based on the available evidence, what happened in the simulated incident, which indicators support your conclusions, and what steps would you recommend to protect the environment?
+
+Important: This is a simulated case study, not a claim that Thames Water experienced the described attack.
+
 ## Overview
 
 This project investigates a simulated cyberattack scenario involving the Thames Water Treatment Control System (WTCS), a critical infrastructure environment.
