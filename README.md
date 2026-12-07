@@ -1,13 +1,36 @@
 # Thames Water Treatment Facility Cyberattack Investigation
 ### Network Traffic Analysis | Wireshark | TShark | Incident Response | OT Security
 
+> [!WARNING]
+> ## Security Notice – Read Before Downloading or Analysing PCAP Files
+>
+> The PCAP files associated with this investigation may contain suspicious, malicious, or otherwise untrusted network traffic. They are provided for cybersecurity investigation and analysis purposes only.
+>
+> **Do not open, execute, or analyse untrusted PCAP files directly on your personal or everyday operating system.**
+>
+> Before downloading or analysing any PCAP evidence:
+>
+> - Use an isolated virtual machine (VM) dedicated to cybersecurity analysis.
+> - Kali Linux or another suitable security-analysis environment may be used.
+> - Keep the analysis environment isolated from your personal devices and important networks.
+> - Avoid sharing folders, clipboard access, or unnecessary host-system integrations with the analysis VM.
+> - Do not execute files extracted from packet captures.
+> - Treat all captured traffic, transferred files, scripts, and extracted artefacts as untrusted.
+> - Take appropriate precautions before connecting the analysis environment to any network.
+>
+> **Important:** A virtual machine reduces risk but does not guarantee complete protection. Only analyse these files in an appropriately configured, isolated environment.
+>
+> By downloading or analysing the supplied evidence, you acknowledge that it is untrusted and must be handled responsibly.
+
+---
+
 ## Overview
 
 This project investigates a simulated cyberattack scenario involving the Thames Water Treatment Control System (WTCS), a critical infrastructure environment.
 
-The investigation involved analysing a supplied network packet capture (PCAP) using **Wireshark and TShark** to identify suspicious network activity, investigate potential attack indicators, and understand the possible impact on Information Technology (IT) and Operational Technology (OT) systems.
+The investigation involved analysing network traffic using Wireshark and TShark to identify suspicious communication patterns, investigate potential attack indicators, and understand possible risks to Information Technology (IT) and Operational Technology (OT) systems.
 
-The case scenario involved a combination of suspected cyber intrusion, suspicious data transfers, potential manipulation of industrial control communications, denial-of-service activity, and a coordinated disinformation campaign involving manipulated media and social media posts.
+The case scenario involved suspected cyber intrusion, suspicious data transfers, potential manipulation of industrial control communications, denial-of-service activity, and a coordinated disinformation campaign involving manipulated media and social media posts.
 
 The investigation also included the development of a Bash-based defensive script to support basic network traffic analysis, IP address monitoring, IOC management, firewall rule application, and evidence export.
 
